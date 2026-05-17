@@ -1,0 +1,967 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>My Drive</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0e0e0e;
+    --surface: #161616;
+    --border: #2a2a2a;
+    --accent: #c8f060;
+    --accent2: #60d0f0;
+    --text: #e8e8e8;
+    --muted: #666;
+    --danger: #f06060;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Mono', monospace;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ─── NOISE TEXTURE ─── */
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.03'/%3E%3C/svg%3E");
+    pointer-events: none; z-index: 999;
+  }
+
+  /* ─── LOGIN ─── */
+  #login-screen {
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    min-height: 100vh; padding: 2rem;
+    gap: 2rem;
+  }
+
+  .login-title {
+    font-family: 'Instrument Serif', serif;
+    font-size: clamp(2.5rem, 6vw, 4rem);
+    letter-spacing: -0.02em;
+    color: var(--text);
+    text-align: center;
+    line-height: 1;
+  }
+  .login-title span { color: var(--accent); font-style: italic; }
+
+  .login-box {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 2.5rem;
+    width: 100%; max-width: 360px;
+    display: flex; flex-direction: column; gap: 1.2rem;
+  }
+
+  .login-box label {
+    font-size: 0.7rem;
+    color: var(--muted);
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+  }
+
+  .input-row {
+    display: flex;
+    border: 1px solid var(--border);
+    background: var(--bg);
+    transition: border-color 0.2s;
+  }
+  .input-row:focus-within { border-color: var(--accent); }
+
+  .input-row input {
+    flex: 1; background: transparent; border: none; outline: none;
+    padding: 0.75rem 1rem;
+    color: var(--text); font-family: 'DM Mono', monospace; font-size: 0.9rem;
+  }
+
+  .btn {
+    background: var(--accent); color: #0e0e0e;
+    border: none; cursor: pointer;
+    padding: 0.75rem 1.5rem;
+    font-family: 'DM Mono', monospace; font-size: 0.8rem;
+    font-weight: 500; letter-spacing: 0.05em;
+    text-transform: uppercase;
+    transition: opacity 0.2s, transform 0.1s;
+  }
+  .btn:hover { opacity: 0.85; }
+  .btn:active { transform: scale(0.98); }
+  .btn.full { width: 100%; padding: 0.9rem; }
+  .btn.secondary {
+    background: transparent; color: var(--text);
+    border: 1px solid var(--border);
+  }
+  .btn.secondary:hover { border-color: var(--text); }
+  .btn.danger { background: var(--danger); }
+
+  .error-msg {
+    color: var(--danger); font-size: 0.75rem; text-align: center;
+    animation: shake 0.3s ease;
+  }
+  @keyframes shake {
+    0%,100% { transform: translateX(0); }
+    25% { transform: translateX(-6px); }
+    75% { transform: translateX(6px); }
+  }
+
+  /* ─── SETUP BANNER ─── */
+  #setup-banner {
+    background: #1a1500;
+    border: 1px solid #554400;
+    padding: 1rem 1.5rem;
+    font-size: 0.78rem;
+    color: #ccaa44;
+    line-height: 1.7;
+    display: none;
+  }
+  #setup-banner code {
+    background: #2a2000;
+    padding: 0.15em 0.4em;
+    border-radius: 2px;
+    font-family: 'DM Mono', monospace;
+  }
+
+  /* ─── APP ─── */
+  #app { display: none; flex-direction: column; min-height: 100vh; }
+
+  /* ─── TOP BAR ─── */
+  .topbar {
+    display: flex; align-items: center; gap: 1rem;
+    padding: 0.75rem 1.5rem;
+    border-bottom: 1px solid var(--border);
+    position: sticky; top: 0; z-index: 100;
+    background: var(--bg);
+  }
+
+  .topbar-logo {
+    font-family: 'Instrument Serif', serif;
+    font-style: italic;
+    font-size: 1.3rem;
+    color: var(--accent);
+    white-space: nowrap;
+  }
+
+  .breadcrumb {
+    display: flex; align-items: center; gap: 0.4rem;
+    flex: 1; overflow: hidden;
+    font-size: 0.78rem; color: var(--muted);
+  }
+  .breadcrumb-item {
+    cursor: pointer; white-space: nowrap;
+    transition: color 0.15s;
+  }
+  .breadcrumb-item:hover { color: var(--accent); }
+  .breadcrumb-item.active { color: var(--text); cursor: default; }
+  .breadcrumb-sep { color: var(--border); }
+
+  .topbar-actions { display: flex; gap: 0.6rem; }
+
+  /* ─── TOOLBAR ─── */
+  .toolbar {
+    display: flex; align-items: center; gap: 1rem;
+    padding: 0.75rem 1.5rem;
+    border-bottom: 1px solid var(--border);
+    flex-wrap: wrap;
+  }
+
+  .search-box {
+    display: flex; align-items: center; gap: 0.5rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 0.4rem 0.8rem;
+    flex: 1; min-width: 200px;
+    transition: border-color 0.2s;
+  }
+  .search-box:focus-within { border-color: var(--accent2); }
+  .search-box input {
+    background: transparent; border: none; outline: none;
+    color: var(--text); font-family: 'DM Mono', monospace; font-size: 0.82rem;
+    width: 100%;
+  }
+  .search-icon { color: var(--muted); font-size: 0.9rem; }
+
+  .sort-select {
+    background: var(--surface); border: 1px solid var(--border);
+    color: var(--text); font-family: 'DM Mono', monospace; font-size: 0.78rem;
+    padding: 0.4rem 0.8rem; outline: none; cursor: pointer;
+  }
+
+  .view-toggle { display: flex; gap: 0.3rem; }
+  .view-btn {
+    background: transparent; border: 1px solid var(--border);
+    color: var(--muted); cursor: pointer;
+    padding: 0.4rem 0.6rem; font-size: 0.85rem;
+    transition: all 0.15s;
+  }
+  .view-btn.active { background: var(--surface); color: var(--accent); border-color: var(--accent); }
+
+  /* ─── UPLOAD ZONE ─── */
+  .upload-zone {
+    margin: 0 1.5rem 0;
+    border: 2px dashed var(--border);
+    padding: 1.5rem;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.2s;
+    display: none;
+    font-size: 0.82rem; color: var(--muted);
+  }
+  .upload-zone.open { display: block; }
+  .upload-zone:hover, .upload-zone.drag { border-color: var(--accent); color: var(--accent); background: #c8f06008; }
+  .upload-zone input { display: none; }
+
+  /* ─── PROGRESS ─── */
+  .upload-progress {
+    margin: 0.5rem 1.5rem;
+    display: none;
+  }
+  .upload-progress.show { display: block; }
+  .progress-bar-wrap {
+    background: var(--surface); border: 1px solid var(--border);
+    height: 4px; position: relative; overflow: hidden;
+  }
+  .progress-bar {
+    height: 100%; background: var(--accent);
+    transition: width 0.3s; width: 0%;
+  }
+  .progress-label { font-size: 0.72rem; color: var(--muted); margin-top: 0.3rem; }
+
+  /* ─── FILE GRID ─── */
+  .file-area { padding: 1rem 1.5rem; flex: 1; }
+
+  .file-count {
+    font-size: 0.72rem; color: var(--muted);
+    margin-bottom: 1rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  /* LIST VIEW */
+  .file-list { display: flex; flex-direction: column; gap: 1px; }
+
+  .file-row {
+    display: flex; align-items: center; gap: 1rem;
+    padding: 0.65rem 0.8rem;
+    background: var(--surface);
+    cursor: pointer;
+    transition: background 0.15s;
+    animation: fadeIn 0.2s ease forwards;
+  }
+  .file-row:hover { background: #1e1e1e; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
+  .file-icon { font-size: 1.2rem; width: 1.5rem; text-align: center; flex-shrink: 0; }
+  .file-name { flex: 1; font-size: 0.85rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .file-meta { font-size: 0.72rem; color: var(--muted); white-space: nowrap; }
+  .file-actions { display: flex; gap: 0.4rem; opacity: 0; transition: opacity 0.15s; }
+  .file-row:hover .file-actions { opacity: 1; }
+  .icon-btn {
+    background: transparent; border: none; cursor: pointer;
+    color: var(--muted); font-size: 0.9rem; padding: 0.2rem 0.4rem;
+    transition: color 0.15s;
+  }
+  .icon-btn:hover { color: var(--accent); }
+  .icon-btn.del:hover { color: var(--danger); }
+
+  /* GRID VIEW */
+  .file-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    gap: 1rem;
+  }
+  .file-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 1.2rem 0.8rem 0.8rem;
+    cursor: pointer;
+    transition: border-color 0.15s, transform 0.15s;
+    display: flex; flex-direction: column; align-items: center; gap: 0.6rem;
+    animation: fadeIn 0.2s ease forwards;
+    text-align: center;
+  }
+  .file-card:hover { border-color: var(--accent); transform: translateY(-2px); }
+  .file-card .file-icon { font-size: 2rem; width: auto; }
+  .file-card .file-name { font-size: 0.75rem; word-break: break-word; }
+  .file-card .file-meta { font-size: 0.68rem; }
+
+  /* ─── EMPTY ─── */
+  .empty-state {
+    text-align: center; padding: 4rem 2rem;
+    color: var(--muted); font-size: 0.85rem;
+  }
+  .empty-state .empty-icon { font-size: 3rem; margin-bottom: 1rem; opacity: 0.3; }
+
+  /* ─── STATUS BAR ─── */
+  .statusbar {
+    border-top: 1px solid var(--border);
+    padding: 0.4rem 1.5rem;
+    font-size: 0.7rem; color: var(--muted);
+    display: flex; gap: 2rem;
+  }
+  .status-dot {
+    display: inline-block; width: 6px; height: 6px;
+    border-radius: 50%; background: var(--accent);
+    margin-right: 0.4rem;
+    animation: pulse 2s infinite;
+  }
+  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.3; } }
+
+  /* ─── MODAL ─── */
+  .modal-overlay {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.7); backdrop-filter: blur(4px);
+    display: none; align-items: center; justify-content: center;
+    z-index: 200; padding: 1rem;
+  }
+  .modal-overlay.show { display: flex; }
+  .modal {
+    background: var(--surface); border: 1px solid var(--border);
+    padding: 2rem; width: 100%; max-width: 440px;
+    display: flex; flex-direction: column; gap: 1.2rem;
+  }
+  .modal h3 { font-family: 'Instrument Serif', serif; font-size: 1.3rem; }
+  .modal-actions { display: flex; gap: 0.8rem; justify-content: flex-end; }
+
+  /* ─── TOAST ─── */
+  #toast {
+    position: fixed; bottom: 1.5rem; right: 1.5rem;
+    background: var(--surface); border: 1px solid var(--border);
+    padding: 0.7rem 1.2rem; font-size: 0.8rem;
+    z-index: 300; transform: translateY(100px); opacity: 0;
+    transition: all 0.3s;
+    max-width: 300px;
+  }
+  #toast.show { transform: translateY(0); opacity: 1; }
+  #toast.success { border-color: var(--accent); color: var(--accent); }
+  #toast.error { border-color: var(--danger); color: var(--danger); }
+
+  /* ─── CONFIG MODAL ─── */
+  .config-field { display: flex; flex-direction: column; gap: 0.4rem; }
+  .config-field label { font-size: 0.7rem; color: var(--muted); letter-spacing: 0.1em; text-transform: uppercase; }
+  .config-field input {
+    background: var(--bg); border: 1px solid var(--border);
+    color: var(--text); font-family: 'DM Mono', monospace; font-size: 0.85rem;
+    padding: 0.6rem 0.8rem; outline: none; transition: border-color 0.2s;
+  }
+  .config-field input:focus { border-color: var(--accent); }
+  .config-note { font-size: 0.72rem; color: var(--muted); line-height: 1.6; }
+
+  /* ─── IMAGE PREVIEW ─── */
+  .img-preview-overlay {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.92); backdrop-filter: blur(8px);
+    display: none; align-items: center; justify-content: center;
+    z-index: 400; padding: 1rem;
+    flex-direction: column; gap: 1rem;
+  }
+  .img-preview-overlay.show { display: flex; }
+  .img-preview-img {
+    max-width: 90vw; max-height: 80vh;
+    object-fit: contain;
+    border: 1px solid var(--border);
+    animation: fadeIn 0.2s ease;
+  }
+  .img-preview-name {
+    font-size: 0.8rem; color: var(--muted); text-align: center;
+  }
+  .img-preview-actions { display: flex; gap: 0.8rem; }
+  .img-preview-close {
+    position: fixed; top: 1rem; right: 1rem;
+    background: var(--surface); border: 1px solid var(--border);
+    color: var(--text); cursor: pointer;
+    padding: 0.4rem 0.8rem; font-size: 1rem;
+    font-family: 'DM Mono', monospace;
+    transition: border-color 0.15s;
+  }
+  .img-preview-close:hover { border-color: var(--accent); }
+  .img-preview-spinner {
+    width: 32px; height: 32px;
+    border: 2px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  @media (max-width: 600px) {
+    .topbar { padding: 0.6rem 1rem; }
+    .toolbar { padding: 0.6rem 1rem; }
+    .file-area { padding: 0.8rem 1rem; }
+    .file-meta.hide-mobile { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ─── LOGIN ─── -->
+<div id="login-screen">
+  <div class="login-title">My<br><span>Drive</span></div>
+  <div class="login-box">
+    <label>Password</label>
+    <div class="input-row">
+      <input type="password" id="pw-input" placeholder="enter password" autocomplete="current-password">
+      <button class="btn" onclick="doLogin()">→</button>
+    </div>
+    <div id="login-error" class="error-msg" style="display:none">Wrong password</div>
+  </div>
+  <div style="font-size:0.7rem;color:var(--muted);text-align:center;max-width:300px;line-height:1.7">
+    ยังไม่ได้ตั้งค่า? ใส่ password <strong style="color:var(--text)">admin</strong> แล้วไปตั้งค่าใน ⚙
+  </div>
+</div>
+
+<!-- ─── APP ─── -->
+<div id="app">
+
+  <div id="setup-banner">
+    ⚠ ยังไม่ได้เชื่อม Google Drive — ไปที่ <strong>⚙ Settings</strong> เพื่อใส่ API Key และ Folder ID
+    <br>ดูวิธีตั้งค่าได้ที่ <code>README</code> หรือกดปุ่ม Settings ด้านขวาบน
+  </div>
+
+  <!-- TOP BAR -->
+  <div class="topbar">
+    <div class="topbar-logo">Drive</div>
+    <div class="breadcrumb" id="breadcrumb"></div>
+    <div class="topbar-actions">
+      <button class="btn secondary" onclick="toggleUpload()" title="Upload">↑ Upload</button>
+      <button class="btn secondary" onclick="openConfig()" title="Settings">⚙</button>
+      <button class="btn secondary" onclick="doLogout()" title="Logout">⏻</button>
+    </div>
+  </div>
+
+  <!-- TOOLBAR -->
+  <div class="toolbar">
+    <div class="search-box">
+      <span class="search-icon">⌕</span>
+      <input type="text" id="search-input" placeholder="Search files..." oninput="renderFiles()">
+    </div>
+    <select class="sort-select" id="sort-select" onchange="renderFiles()">
+      <option value="name">Name ↑</option>
+      <option value="name-desc">Name ↓</option>
+      <option value="date">Date ↑</option>
+      <option value="date-desc">Date ↓</option>
+      <option value="size">Size ↑</option>
+    </select>
+    <div class="view-toggle">
+      <button class="view-btn active" id="view-list" onclick="setView('list')" title="List">☰</button>
+      <button class="view-btn" id="view-grid" onclick="setView('grid')" title="Grid">⊞</button>
+    </div>
+  </div>
+
+  <!-- UPLOAD ZONE -->
+  <div class="upload-zone" id="upload-zone"
+    onclick="document.getElementById('file-input').click()"
+    ondragover="e.preventDefault();this.classList.add('drag')"
+    ondragleave="this.classList.remove('drag')"
+    ondrop="handleDrop(event)">
+    <input type="file" id="file-input" multiple onchange="handleFiles(this.files)">
+    คลิกหรือลากไฟล์มาวางที่นี่ เพื่ออัปโหลด
+  </div>
+  <div class="upload-progress" id="upload-progress">
+    <div class="progress-bar-wrap"><div class="progress-bar" id="progress-bar"></div></div>
+    <div class="progress-label" id="progress-label">Uploading...</div>
+  </div>
+
+  <!-- FILES -->
+  <div class="file-area">
+    <div class="file-count" id="file-count"></div>
+    <div id="file-container"></div>
+  </div>
+
+  <!-- STATUS BAR -->
+  <div class="statusbar">
+    <span><span class="status-dot"></span><span id="status-text">Ready</span></span>
+    <span id="quota-text"></span>
+  </div>
+</div>
+
+<!-- ─── CONFIG MODAL ─── -->
+<div class="modal-overlay" id="config-modal">
+  <div class="modal">
+    <h3>⚙ Settings</h3>
+    <div class="config-field">
+      <label>Google API Key</label>
+      <input type="password" id="cfg-apikey" placeholder="AIzaSy...">
+    </div>
+    <div class="config-field">
+      <label>Root Folder ID</label>
+      <input type="text" id="cfg-folderid" placeholder="1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs">
+    </div>
+    <div class="config-field">
+      <label>Change Password</label>
+      <input type="password" id="cfg-newpw" placeholder="(leave blank to keep current)">
+    </div>
+    <div class="config-note">
+      วิธีสร้าง API Key: ไปที่ <strong>console.cloud.google.com</strong> → APIs &amp; Services → Credentials → Create API Key<br>
+      แล้วเปิด Google Drive API และตั้ง restriction ให้ API Key ใช้ได้เฉพาะ HTTP referrer นี้<br><br>
+      Folder ID คือส่วนท้ายของ URL โฟลเดอร์ใน Google Drive
+    </div>
+    <div class="modal-actions">
+      <button class="btn secondary" onclick="closeConfig()">Cancel</button>
+      <button class="btn" onclick="saveConfig()">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- ─── IMAGE PREVIEW ─── -->
+<div class="img-preview-overlay" id="img-preview" onclick="closeImgPreview(event)">
+  <button class="img-preview-close" onclick="closeImgPreview()">✕ Close</button>
+  <div class="img-preview-spinner" id="img-spinner"></div>
+  <img class="img-preview-img" id="img-preview-img" style="display:none" onload="imgLoaded()">
+  <div class="img-preview-name" id="img-preview-name"></div>
+  <div class="img-preview-actions">
+    <button class="btn secondary" id="img-download-btn">↓ Download</button>
+  </div>
+</div>
+
+<!-- ─── DELETE CONFIRM ─── -->
+<div class="modal-overlay" id="delete-modal">
+  <div class="modal">
+    <h3>Delete File</h3>
+    <div style="font-size:0.85rem;color:var(--muted)" id="delete-name"></div>
+    <div class="modal-actions">
+      <button class="btn secondary" onclick="closeDelete()">Cancel</button>
+      <button class="btn danger" onclick="confirmDelete()">Delete</button>
+    </div>
+  </div>
+</div>
+
+<!-- ─── TOAST ─── -->
+<div id="toast"></div>
+
+<script>
+// ─── CONFIG ───────────────────────────────────────────────────────
+const STORE_KEY = 'mydrive_cfg';
+
+function loadConfig() {
+  try { return JSON.parse(localStorage.getItem(STORE_KEY)) || {}; } catch { return {}; }
+}
+function saveConfigData(cfg) {
+  localStorage.setItem(STORE_KEY, JSON.stringify(cfg));
+}
+
+let cfg = loadConfig();
+if (!cfg.password) { cfg.password = 'admin'; saveConfigData(cfg); }
+
+// ─── AUTH ───────────────────────────────────────────────────────
+let authed = sessionStorage.getItem('authed') === '1';
+
+function doLogin() {
+  const pw = document.getElementById('pw-input').value;
+  if (pw === cfg.password) {
+    sessionStorage.setItem('authed', '1');
+    authed = true;
+    document.getElementById('login-screen').style.display = 'none';
+    document.getElementById('app').style.display = 'flex';
+    init();
+  } else {
+    const err = document.getElementById('login-error');
+    err.style.display = 'block';
+    err.style.animation = 'none';
+    setTimeout(() => err.style.animation = '', 10);
+  }
+}
+
+function doLogout() {
+  sessionStorage.removeItem('authed');
+  location.reload();
+}
+
+document.getElementById('pw-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter') doLogin();
+});
+
+if (authed) {
+  document.getElementById('login-screen').style.display = 'none';
+  document.getElementById('app').style.display = 'flex';
+}
+
+// ─── STATE ───────────────────────────────────────────────────────
+let folderStack = []; // [{id, name}]
+let allFiles = [];
+let currentView = 'list';
+let deleteTargetId = null;
+let uploadOpen = false;
+
+function currentFolderId() {
+  if (!cfg.folderId) return null;
+  return folderStack.length ? folderStack[folderStack.length - 1].id : cfg.folderId;
+}
+
+// ─── INIT ───────────────────────────────────────────────────────
+async function init() {
+  cfg = loadConfig();
+  if (!cfg.apiKey || !cfg.folderId) {
+    document.getElementById('setup-banner').style.display = 'block';
+    renderBreadcrumb();
+    renderFiles();
+    return;
+  }
+  document.getElementById('setup-banner').style.display = 'none';
+  await loadFiles();
+}
+
+// ─── GOOGLE DRIVE API ───────────────────────────────────────────
+async function driveList(folderId) {
+  const q = encodeURIComponent(`'${folderId}' in parents and trashed=false`);
+  const fields = encodeURIComponent('files(id,name,mimeType,size,modifiedTime,thumbnailLink)');
+  const url = `https://www.googleapis.com/drive/v3/files?q=${q}&fields=${fields}&orderBy=folder,name&pageSize=1000&key=${cfg.apiKey}`;
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`Drive API error: ${res.status}`);
+  const data = await res.json();
+  return data.files || [];
+}
+
+async function driveUpload(file, folderId) {
+  // Multipart upload
+  const meta = JSON.stringify({ name: file.name, parents: [folderId] });
+  const boundary = '-------314159265358979323846';
+  const delimiter = `\r\n--${boundary}\r\n`;
+  const closeDelim = `\r\n--${boundary}--`;
+
+  const metaPart = `Content-Type: application/json; charset=UTF-8\r\n\r\n${meta}`;
+  const dataPart = `Content-Type: ${file.type || 'application/octet-stream'}\r\n\r\n`;
+
+  const reader = new FileReader();
+  return new Promise((resolve, reject) => {
+    reader.onload = async e => {
+      try {
+        const fileData = e.target.result;
+        const body = delimiter + metaPart + delimiter + dataPart + fileData + closeDelim;
+        const res = await fetch(
+          `https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name&key=${cfg.apiKey}`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': `multipart/related; boundary="${boundary}"` },
+            body
+          }
+        );
+        if (!res.ok) throw new Error(`Upload error: ${res.status}`);
+        resolve(await res.json());
+      } catch(err) { reject(err); }
+    };
+    reader.readAsBinaryString(file);
+  });
+}
+
+async function driveDelete(fileId) {
+  const res = await fetch(
+    `https://www.googleapis.com/drive/v3/files/${fileId}?key=${cfg.apiKey}`,
+    { method: 'DELETE' }
+  );
+  if (!res.ok && res.status !== 204) throw new Error(`Delete error: ${res.status}`);
+}
+
+// ─── LOAD FILES ────────────────────────────────────────────────
+async function loadFiles() {
+  const fid = currentFolderId();
+  if (!fid) { allFiles = []; renderFiles(); return; }
+  setStatus('Loading...');
+  try {
+    allFiles = await driveList(fid);
+    renderFiles();
+    setStatus(`${allFiles.length} items`);
+  } catch(err) {
+    showToast('Error: ' + err.message, 'error');
+    setStatus('Error loading files');
+  }
+}
+
+// ─── RENDER ────────────────────────────────────────────────────
+function renderBreadcrumb() {
+  const bc = document.getElementById('breadcrumb');
+  bc.innerHTML = '';
+  const addItem = (label, onclick, active) => {
+    const el = document.createElement('span');
+    el.className = 'breadcrumb-item' + (active ? ' active' : '');
+    el.textContent = label;
+    if (onclick) el.onclick = onclick;
+    bc.appendChild(el);
+  };
+  addItem('Root', folderStack.length ? () => { folderStack = []; loadFiles(); renderBreadcrumb(); } : null, !folderStack.length);
+  folderStack.forEach((f, i) => {
+    const sep = document.createElement('span');
+    sep.className = 'breadcrumb-sep'; sep.textContent = '/';
+    bc.appendChild(sep);
+    const isLast = i === folderStack.length - 1;
+    addItem(f.name, isLast ? null : () => { folderStack = folderStack.slice(0, i+1); loadFiles(); renderBreadcrumb(); }, isLast);
+  });
+}
+
+function renderFiles() {
+  const query = document.getElementById('search-input').value.toLowerCase();
+  const sort = document.getElementById('sort-select').value;
+  const container = document.getElementById('file-container');
+
+  let files = allFiles.filter(f => !query || f.name.toLowerCase().includes(query));
+
+  files.sort((a, b) => {
+    const aIsFolder = a.mimeType === 'application/vnd.google-apps.folder';
+    const bIsFolder = b.mimeType === 'application/vnd.google-apps.folder';
+    if (aIsFolder !== bIsFolder) return aIsFolder ? -1 : 1;
+    if (sort === 'name') return a.name.localeCompare(b.name);
+    if (sort === 'name-desc') return b.name.localeCompare(a.name);
+    if (sort === 'date') return new Date(a.modifiedTime) - new Date(b.modifiedTime);
+    if (sort === 'date-desc') return new Date(b.modifiedTime) - new Date(a.modifiedTime);
+    if (sort === 'size') return (a.size||0) - (b.size||0);
+    return 0;
+  });
+
+  document.getElementById('file-count').textContent =
+    `${files.length} item${files.length !== 1 ? 's' : ''}` + (query ? ` matching "${query}"` : '');
+
+  if (files.length === 0) {
+    container.innerHTML = `<div class="empty-state"><div class="empty-icon">📂</div>${query ? 'No results' : 'This folder is empty'}</div>`;
+    return;
+  }
+
+  if (currentView === 'list') {
+    container.innerHTML = '';
+    const list = document.createElement('div');
+    list.className = 'file-list';
+    files.forEach((f, i) => {
+      const row = document.createElement('div');
+      row.className = 'file-row';
+      row.style.animationDelay = `${i * 20}ms`;
+      const isFolder = f.mimeType === 'application/vnd.google-apps.folder';
+      row.innerHTML = `
+        <div class="file-icon">${fileIcon(f)}</div>
+        <div class="file-name">${escHtml(f.name)}</div>
+        <div class="file-meta hide-mobile">${formatDate(f.modifiedTime)}</div>
+        <div class="file-meta">${isFolder ? '' : formatSize(f.size)}</div>
+        <div class="file-actions">
+          ${!isFolder ? `<button class="icon-btn" onclick="downloadFile(event,'${f.id}','${escAttr(f.name)}')" title="Download">↓</button>` : ''}
+          <button class="icon-btn del" onclick="askDelete(event,'${f.id}','${escAttr(f.name)}')" title="Delete">✕</button>
+        </div>`;
+      if (isFolder) row.addEventListener('click', (e) => { if (!e.target.closest('.file-actions')) openFolder(f); });
+      else if (isImage(f)) row.addEventListener('click', (e) => { if (!e.target.closest('.file-actions')) openImgPreview(f); });
+      else row.addEventListener('click', (e) => { if (!e.target.closest('.file-actions')) downloadFile(e, f.id, f.name); });
+      list.appendChild(row);
+    });
+    container.appendChild(list);
+  } else {
+    container.innerHTML = '';
+    const grid = document.createElement('div');
+    grid.className = 'file-grid';
+    files.forEach((f, i) => {
+      const card = document.createElement('div');
+      card.className = 'file-card';
+      card.style.animationDelay = `${i * 20}ms`;
+      const isFolder = f.mimeType === 'application/vnd.google-apps.folder';
+      card.innerHTML = `
+        <div class="file-icon">${fileIcon(f)}</div>
+        <div class="file-name">${escHtml(f.name)}</div>
+        <div class="file-meta">${isFolder ? 'folder' : formatSize(f.size)}</div>`;
+      if (isFolder) card.addEventListener('click', () => openFolder(f));
+      else if (isImage(f)) card.addEventListener('click', () => openImgPreview(f));
+      else card.addEventListener('click', (e) => downloadFile(e, f.id, f.name));
+      grid.appendChild(card);
+    });
+    container.appendChild(grid);
+  }
+}
+
+function openFolder(f) {
+  folderStack.push({ id: f.id, name: f.name });
+  renderBreadcrumb();
+  loadFiles();
+}
+
+// ─── IMAGE PREVIEW ──────────────────────────────────────────────
+const IMAGE_TYPES = ['image/jpeg','image/png','image/gif','image/webp','image/svg+xml','image/bmp'];
+
+function isImage(f) { return IMAGE_TYPES.includes(f.mimeType) || /\.(jpg|jpeg|png|gif|webp|svg|bmp)$/i.test(f.name); }
+
+function openImgPreview(f) {
+  const overlay = document.getElementById('img-preview');
+  const img = document.getElementById('img-preview-img');
+  const spinner = document.getElementById('img-spinner');
+  const name = document.getElementById('img-preview-name');
+  const dlBtn = document.getElementById('img-download-btn');
+
+  img.style.display = 'none';
+  spinner.style.display = 'block';
+  name.textContent = f.name;
+  overlay.classList.add('show');
+
+  const url = `https://www.googleapis.com/drive/v3/files/${f.id}?alt=media&key=${cfg.apiKey}`;
+  img.src = url;
+  dlBtn.onclick = (e) => { e.stopPropagation(); downloadFile(e, f.id, f.name); };
+}
+
+function imgLoaded() {
+  document.getElementById('img-spinner').style.display = 'none';
+  document.getElementById('img-preview-img').style.display = 'block';
+}
+
+function closeImgPreview(e) {
+  if (e && e.target !== document.getElementById('img-preview') && !e.target.classList.contains('img-preview-close')) return;
+  document.getElementById('img-preview').classList.remove('show');
+  document.getElementById('img-preview-img').src = '';
+}
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') document.getElementById('img-preview').classList.remove('show');
+});
+
+
+function toggleUpload() {
+  uploadOpen = !uploadOpen;
+  document.getElementById('upload-zone').classList.toggle('open', uploadOpen);
+}
+
+function handleDrop(e) {
+  e.preventDefault();
+  document.getElementById('upload-zone').classList.remove('drag');
+  handleFiles(e.dataTransfer.files);
+}
+
+async function handleFiles(files) {
+  if (!cfg.apiKey || !cfg.folderId) {
+    showToast('Please configure API Key & Folder ID first', 'error'); return;
+  }
+  const fid = currentFolderId();
+  const prog = document.getElementById('upload-progress');
+  const bar = document.getElementById('progress-bar');
+  const label = document.getElementById('progress-label');
+  prog.classList.add('show');
+  let done = 0;
+  for (const file of files) {
+    label.textContent = `Uploading ${file.name}...`;
+    try {
+      await driveUpload(file, fid);
+      done++;
+      bar.style.width = `${(done / files.length) * 100}%`;
+    } catch(err) {
+      showToast(`Failed: ${file.name}`, 'error');
+    }
+  }
+  label.textContent = `Done — ${done}/${files.length} uploaded`;
+  setTimeout(() => { prog.classList.remove('show'); bar.style.width = '0'; }, 2000);
+  showToast(`Uploaded ${done} file${done !== 1 ? 's' : ''}`, 'success');
+  await loadFiles();
+}
+
+// ─── DOWNLOAD ───────────────────────────────────────────────────
+function downloadFile(e, id, name) {
+  e.stopPropagation();
+  if (!cfg.apiKey) { showToast('API Key not set', 'error'); return; }
+  const url = `https://www.googleapis.com/drive/v3/files/${id}?alt=media&key=${cfg.apiKey}`;
+  const a = document.createElement('a');
+  a.href = url; a.download = name; a.target = '_blank';
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+}
+
+// ─── DELETE ─────────────────────────────────────────────────────
+function askDelete(e, id, name) {
+  e.stopPropagation();
+  deleteTargetId = id;
+  document.getElementById('delete-name').textContent = `Delete "${name}"?`;
+  document.getElementById('delete-modal').classList.add('show');
+}
+function closeDelete() {
+  deleteTargetId = null;
+  document.getElementById('delete-modal').classList.remove('show');
+}
+async function confirmDelete() {
+  if (!deleteTargetId) return;
+  try {
+    await driveDelete(deleteTargetId);
+    showToast('Deleted', 'success');
+    closeDelete();
+    await loadFiles();
+  } catch(err) {
+    showToast('Delete failed: ' + err.message, 'error');
+  }
+}
+
+// ─── CONFIG ─────────────────────────────────────────────────────
+function openConfig() {
+  cfg = loadConfig();
+  document.getElementById('cfg-apikey').value = cfg.apiKey || '';
+  document.getElementById('cfg-folderid').value = cfg.folderId || '';
+  document.getElementById('cfg-newpw').value = '';
+  document.getElementById('config-modal').classList.add('show');
+}
+function closeConfig() {
+  document.getElementById('config-modal').classList.remove('show');
+}
+function saveConfig() {
+  const apiKey = document.getElementById('cfg-apikey').value.trim();
+  const folderId = document.getElementById('cfg-folderid').value.trim();
+  const newpw = document.getElementById('cfg-newpw').value;
+  cfg = loadConfig();
+  if (apiKey) cfg.apiKey = apiKey;
+  if (folderId) cfg.folderId = folderId;
+  if (newpw) cfg.password = newpw;
+  saveConfigData(cfg);
+  closeConfig();
+  showToast('Settings saved', 'success');
+  init();
+}
+
+// ─── VIEW ────────────────────────────────────────────────────────
+function setView(v) {
+  currentView = v;
+  document.getElementById('view-list').classList.toggle('active', v === 'list');
+  document.getElementById('view-grid').classList.toggle('active', v === 'grid');
+  renderFiles();
+}
+
+// ─── HELPERS ─────────────────────────────────────────────────────
+function fileIcon(f) {
+  const m = f.mimeType;
+  if (m === 'application/vnd.google-apps.folder') return '📁';
+  if (m.startsWith('image/')) return '🖼';
+  if (m.startsWith('video/')) return '🎬';
+  if (m.startsWith('audio/')) return '🎵';
+  if (m.includes('pdf')) return '📄';
+  if (m.includes('zip') || m.includes('rar') || m.includes('7z')) return '🗜';
+  if (m.includes('spreadsheet') || m.includes('excel') || m.includes('csv')) return '📊';
+  if (m.includes('document') || m.includes('word')) return '📝';
+  if (m.includes('presentation') || m.includes('powerpoint')) return '📑';
+  if (m.includes('text') || m.includes('code') || m.includes('json')) return '📃';
+  return '📎';
+}
+
+function formatSize(bytes) {
+  if (!bytes) return '—';
+  const b = parseInt(bytes);
+  if (b < 1024) return b + ' B';
+  if (b < 1024**2) return (b/1024).toFixed(1) + ' KB';
+  if (b < 1024**3) return (b/1024**2).toFixed(1) + ' MB';
+  return (b/1024**3).toFixed(2) + ' GB';
+}
+
+function formatDate(d) {
+  if (!d) return '—';
+  return new Date(d).toLocaleDateString('th-TH', { year:'2-digit', month:'short', day:'numeric' });
+}
+
+function escHtml(s) { return s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function escAttr(s) { return s.replace(/'/g, "\\'"); }
+
+function setStatus(t) { document.getElementById('status-text').textContent = t; }
+
+function showToast(msg, type = '') {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = 'show ' + type;
+  clearTimeout(t._timer);
+  t._timer = setTimeout(() => t.className = '', 3000);
+}
+
+// ─── STARTUP ─────────────────────────────────────────────────────
+if (authed) {
+  init();
+  renderBreadcrumb();
+}
+</script>
+</body>
+</html>
